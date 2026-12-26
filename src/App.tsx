@@ -16,6 +16,7 @@ import { IPShieldConsole } from './components/IPShieldConsole';
 import { SeoOptimizerModal } from './components/SeoOptimizerModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { WorkspaceBackup, PREVIOUS_TABLES_KEY } from './components/WorkspaceBackup';
 
 const TABLES_STORAGE_KEY = 'jadoo-studio-tables-v1';
 
@@ -44,7 +45,12 @@ export default function App() {
   useEffect(() => {
     if (!initialStudio.writable) return;
     try {
-      window.localStorage.setItem(TABLES_STORAGE_KEY, JSON.stringify(tables));
+      const next = JSON.stringify(tables);
+      const previous = window.localStorage.getItem(TABLES_STORAGE_KEY);
+      window.localStorage.setItem(TABLES_STORAGE_KEY, next);
+      if (previous && previous !== next) {
+        try { window.localStorage.setItem(PREVIOUS_TABLES_KEY, previous); } catch { /* Keep the current save. */ }
+      }
       setStorageError(false);
     } catch {
       setStorageError(true);
@@ -157,6 +163,12 @@ export default function App() {
           }}
           onOpenStudio={handleOpenStudio}
         />
+
+        <WorkspaceBackup tables={tables} lang={currentLang} onRestore={restored => {
+          setTables(restored);
+          setActiveTableId(restored[0].id);
+          setStudioInitialView('sheet');
+        }} />
 
         {/* Live Interactive Database Studio (Grid, Gantt, Pivot, Approvals) */}
         <DatabaseStudio
