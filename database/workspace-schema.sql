@@ -1,3 +1,6 @@
+create schema if not exists jadoo;
+set local search_path to jadoo, public;
+
 -- Jadoo workspace data model. Apply only to the dedicated Jadoo database.
 -- This file defines data storage structures; it does not migrate browser data.
 create table if not exists jadoo_workspaces (
