@@ -17,9 +17,39 @@ import { SeoOptimizerModal } from './components/SeoOptimizerModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
+const TABLES_STORAGE_KEY = 'jadoo-studio-tables-v1';
+
+function loadStudioTables(): { tables: DatabaseTable[]; writable: boolean } {
+  try {
+    const saved = window.localStorage.getItem(TABLES_STORAGE_KEY);
+    if (saved === null) return { tables: initialTables, writable: true };
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed) || parsed.length === 0 ||
+      !parsed.every(table => table && typeof table.id === 'string' &&
+        Array.isArray(table.fields) && Array.isArray(table.records))) {
+      return { tables: initialTables, writable: false };
+    }
+    return { tables: parsed as DatabaseTable[], writable: true };
+  } catch {
+    return { tables: initialTables, writable: false };
+  }
+}
+
 export default function App() {
   const [currentLang, setCurrentLang] = useState<Language>('ku');
-  const [tables, setTables] = useState<DatabaseTable[]>(initialTables);
+  const [initialStudio] = useState(loadStudioTables);
+  const [tables, setTables] = useState<DatabaseTable[]>(initialStudio.tables);
+  const [storageError, setStorageError] = useState(!initialStudio.writable);
+
+  useEffect(() => {
+    if (!initialStudio.writable) return;
+    try {
+      window.localStorage.setItem(TABLES_STORAGE_KEY, JSON.stringify(tables));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }, [tables, initialStudio]);
   const [activeTableId, setActiveTableId] = useState<string>('tbl-erp');
   const [studioInitialView, setStudioInitialView] = useState<'sheet' | 'gantt' | 'pivot' | 'approvals' | 'audit'>('sheet');
 
@@ -85,6 +115,16 @@ export default function App() {
         onOpenSeo={() => setIsSeoModalOpen(true)}
         onOpenInstall={() => setIsInstallOpen(true)}
       />
+
+      {storageError && (
+        <div role="alert" className="mx-auto max-w-4xl p-3 text-amber-200">
+          {currentLang === 'ku'
+            ? 'هەڵگرتنی خشتەکان لەم وێبگەڕە سەرکەوتوو نەبوو. پێش داخستنی پەڕەکە داتاکەت هەناردە بکە.'
+            : currentLang === 'ar'
+              ? 'تعذر حفظ الجداول في هذا المتصفح. صدّر بياناتك قبل إغلاق الصفحة.'
+              : 'Tables could not be saved in this browser. Export your data before closing the page.'}
+        </div>
+      )}
 
       <main>
         {/* Hero Section with interactive preview */}
