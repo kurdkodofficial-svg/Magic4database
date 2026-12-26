@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { localWorkspaceAnswer } from '../lib/localWorkspaceAnswer';
 import { 
   Bot, 
   Sparkles, 
@@ -86,6 +87,7 @@ export const MagicAIAgentModal: React.FC<MagicAIAgentModalProps> = ({
         }),
       });
 
+      if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Assistant unavailable');
       const data = await response.json();
       const answer = data.result || 'داواکارییەکەت جێبەجێکرا.';
       const containsSchema = answer.includes('خشتە') || answer.includes('Fields') || answer.includes('Schema');
