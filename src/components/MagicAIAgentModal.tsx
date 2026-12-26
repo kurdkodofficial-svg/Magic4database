@@ -98,8 +98,8 @@ export const MagicAIAgentModal: React.FC<MagicAIAgentModalProps> = ({
         ...newHistory,
         {
           role: 'assistant',
-          text: 'پەیوەندی لەگەڵ سێرڤەری Magic AI Agent بەردەوامە. لێرە دەتوانیت خشتەکان بە یەک کلیک لە ستۆدیۆ چالاک بکەیت.',
-          hasSchema: true,
+          text: localWorkspaceAnswer(userText, currentTable, currentLang),
+          hasSchema: false,
         },
       ]);
     } finally {
