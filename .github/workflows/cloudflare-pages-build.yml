@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/cloudflare-pages-build.yml'
+      - 'src/**'
   workflow_dispatch:
 jobs:
   build:
