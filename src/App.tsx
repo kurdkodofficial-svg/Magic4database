@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { initialTables } from './data/initialTemplates';
 import { DatabaseTable, DatabaseRecord, FieldDefinition } from './types/database';
 import { Language, translations } from './i18n/translations';
@@ -42,20 +42,69 @@ export default function App() {
   const [tables, setTables] = useState<DatabaseTable[]>(initialStudio.tables);
   const [storageError, setStorageError] = useState(!initialStudio.writable);
 
+  const lastSaved = useRef<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [storageReady] = useState(() => {
+    try {
+      lastSaved.current = window.localStorage.getItem(TABLES_STORAGE_KEY);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
   useEffect(() => {
-    if (!initialStudio.writable) return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      if ((event.key === TABLES_STORAGE_KEY || event.key === null) &&
+          event.newValue !== lastSaved.current) setConflict(true);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  useEffect(() => {
+    if (!initialStudio.writable || !storageReady || conflict) return;
     try {
       const next = JSON.stringify(tables);
       const previous = window.localStorage.getItem(TABLES_STORAGE_KEY);
-      window.localStorage.setItem(TABLES_STORAGE_KEY, next);
-      if (previous && previous !== next) {
-        try { window.localStorage.setItem(PREVIOUS_TABLES_KEY, previous); } catch { /* Keep the current save. */ }
+      if (previous !== lastSaved.current) {
+        setConflict(true);
+        return;
+      }
+      if (previous !== next) {
+        if (previous) {
+          try { window.localStorage.setItem(PREVIOUS_TABLES_KEY, previous); }
+          catch { /* Keep the current save. */ }
+        }
+        window.localStorage.setItem(TABLES_STORAGE_KEY, next);
+        lastSaved.current = next;
       }
       setStorageError(false);
     } catch {
       setStorageError(true);
     }
-  }, [tables, initialStudio]);
+  }, [tables, initialStudio, storageReady, conflict]);
+
+  const resolveStorageConflict = (useSaved: boolean) => {
+    try {
+      const raw = window.localStorage.getItem(TABLES_STORAGE_KEY);
+      if (useSaved) {
+        if (raw === null) { setStorageError(true); return; }
+        const saved = loadStudioTables();
+        if (!saved.writable) { setStorageError(true); return; }
+        lastSaved.current = raw;
+        setTables(saved.tables);
+        setActiveTableId(saved.tables[0].id);
+      } else {
+        lastSaved.current = raw;
+      }
+      setStorageError(false);
+      setConflict(false);
+    } catch {
+      setStorageError(true);
+    }
+  };
   const [activeTableId, setActiveTableId] = useState<string>('tbl-erp');
   const [studioInitialView, setStudioInitialView] = useState<'sheet' | 'gantt' | 'pivot' | 'approvals' | 'audit'>('sheet');
 
@@ -121,6 +170,20 @@ export default function App() {
         onOpenSeo={() => setIsSeoModalOpen(true)}
         onOpenInstall={() => setIsInstallOpen(true)}
       />
+
+      {conflict && (
+        <div role="alert" className="mx-auto max-w-4xl rounded-xl border border-amber-500 p-4 text-amber-100">
+          <p>{currentLang === 'ku' ? 'خشتەکان لە پەڕەیەکی تردا گۆڕاون. پێش بەردەوامبوون کۆپیی ئەم پەڕەیە دابەزێنە.' : currentLang === 'ar' ? 'تغيرت الجداول في صفحة أخرى. نزّل نسخة من هذه الصفحة قبل المتابعة.' : 'Tables changed in another tab. Download a copy of this page before continuing.'}</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button type="button" className="rounded bg-slate-700 px-3 py-2" onClick={() => resolveStorageConflict(true)}>
+              {currentLang === 'ku' ? 'هێنانی کۆپیی هەڵگیراو' : currentLang === 'ar' ? 'تحميل النسخة المحفوظة' : 'Load saved copy'}
+            </button>
+            <button type="button" className="rounded bg-amber-700 px-3 py-2" onClick={() => resolveStorageConflict(false)}>
+              {currentLang === 'ku' ? 'هەڵگرتنی ئەم پەڕەیە' : currentLang === 'ar' ? 'حفظ هذه الصفحة' : 'Keep this page'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {storageError && (
         <div role="alert" className="mx-auto max-w-4xl p-3 text-amber-200">
