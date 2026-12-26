@@ -14,7 +14,6 @@ jobs:
           node-version: '24'
       - run: npm install
       - run: npm run build
-      - run: npx --yes wrangler@4 pages functions build functions --outfile dist/_worker.js --compatibility-date 2026-12-26
       - uses: actions/upload-artifact@v4
         with:
           name: jadoo-cloudflare-pages
